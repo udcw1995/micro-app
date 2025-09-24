@@ -1,0 +1,56 @@
+groovy
+pipeline {
+    agent any
+    
+    environment {
+        DOCKER_IMAGE = 'admin-app'
+        DOCKER_TAG = "${BUILD_NUMBER}"
+    }
+    
+    stages {
+        stage('Checkout') {
+            steps {
+                checkout scm
+            }
+        }
+        
+        stage('Install Dependencies') {
+            steps {
+                dir('admin-app') {
+                    sh 'npm ci'
+                }
+            }
+        }
+        
+        stage('Run Tests') {
+            steps {
+                dir('admin-app') {
+                    sh 'npm test'
+                }
+            }
+        }
+        
+        stage('Build Docker Image') {
+            steps {
+                dir('admin-app') {
+                    script {
+                        docker.build("${DOCKER_IMAGE}:${DOCKER_TAG}")
+                        docker.build("${DOCKER_IMAGE}:latest")
+                    }
+                }
+            }
+        }
+        
+        stage('Deploy') {
+            steps {
+                sh 'docker-compose up -d admin-app'
+            }
+        }
+    }
+    
+    post {
+        always {
+            cleanWs()
+        }
+    }
+}
